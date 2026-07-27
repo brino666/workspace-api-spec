@@ -516,6 +516,53 @@ paths:
               schema:
                 $ref: "#/components/schemas/DraftStatus"
 
+  /bounty/scout/status:
+    get:
+      operationId: getScoutStatus
+      tags: [bounty]
+      summary: Poll the HackerOne program-discovery scout's state
+      responses:
+        "200":
+          description: Scout status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScoutStatus"
+
+  /bounty/scout/run:
+    post:
+      operationId: runScout
+      tags: [bounty]
+      summary: Manually trigger a discovery scan now, instead of waiting for the schedule
+      responses:
+        "200":
+          description: Scan started (or already running)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResult"
+        "400":
+          description: HackerOne credentials not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bounty/programs/pending:
+    get:
+      operationId: listPendingPrograms
+      tags: [bounty]
+      summary: Programs the scout found that are awaiting your approval
+      responses:
+        "200":
+          description: Pending program list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Program"
+
   /bounty/programs:
     get:
       operationId: listPrograms
@@ -597,6 +644,68 @@ paths:
                 $ref: "#/components/schemas/OkResult"
         "404":
           description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bounty/programs/{id}/approve:
+    post:
+      operationId: approveProgram
+      tags: [bounty]
+      summary: Approve a scout-found program; starts real scope analysis + probe guide generation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Program approved and analysis started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Program is not pending approval
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bounty/programs/{id}/reject:
+    post:
+      operationId: rejectProgram
+      tags: [bounty]
+      summary: Reject a scout-found program you don't want to pursue
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Program archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Program is not pending approval
           content:
             application/json:
               schema:
@@ -1313,6 +1422,26 @@ components:
           type: boolean
         program_id:
           type: ["integer", "null"]
+        log:
+          type: string
+        finished_at:
+          type: ["string", "null"]
+          format: date-time
+
+    ScoutStatus:
+      type: object
+      required: [enabled, running]
+      properties:
+        enabled:
+          type: boolean
+          description: Whether HackerOne credentials are configured
+        running:
+          type: boolean
+        last_run_at:
+          type: ["string", "null"]
+          format: date-time
+        last_found_count:
+          type: integer
 
     DraftStatus:
       type: object

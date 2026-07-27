@@ -15,6 +15,8 @@ tags:
     description: Summary statistics
   - name: kojak
     description: Kojak API key manager
+  - name: bounty
+    description: Bug bounty program tracker
 paths:
   /healthz:
     get:
@@ -473,6 +475,254 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  # ── Bounty ───────────────────────────────────────────────────────────────
+
+  /bounty/stats:
+    get:
+      operationId: getBountyStats
+      tags: [bounty]
+      summary: Overall stats — active programs, earnings, findings by status
+      responses:
+        "200":
+          description: Stats summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BountyStats"
+
+  /bounty/analyse-status:
+    get:
+      operationId: getAnalyseStatus
+      tags: [bounty]
+      summary: Poll whether a background program-analysis job is running
+      responses:
+        "200":
+          description: Job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyseStatus"
+
+  /bounty/draft-status:
+    get:
+      operationId: getDraftStatus
+      tags: [bounty]
+      summary: Poll whether a background finding-draft job is running
+      responses:
+        "200":
+          description: Job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DraftStatus"
+
+  /bounty/programs:
+    get:
+      operationId: listPrograms
+      tags: [bounty]
+      summary: List all tracked bug bounty programs, newest first
+      responses:
+        "200":
+          description: Program list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Program"
+    post:
+      operationId: addProgram
+      tags: [bounty]
+      summary: Add a program by URL; triggers async Claude analysis in the background
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramInput"
+      responses:
+        "201":
+          description: Program created and analysis queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bounty/programs/{id}:
+    get:
+      operationId: getProgram
+      tags: [bounty]
+      summary: Get a program with its probe guide and scope
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Program detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteProgram
+      tags: [bounty]
+      summary: Delete a program and all its findings
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResult"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bounty/findings:
+    get:
+      operationId: listFindings
+      tags: [bounty]
+      summary: List all findings across all programs, newest first
+      responses:
+        "200":
+          description: Finding list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Finding"
+    post:
+      operationId: addFinding
+      tags: [bounty]
+      summary: Log a new finding; triggers async Claude draft-report generation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingInput"
+      responses:
+        "201":
+          description: Finding created and draft queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Finding"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bounty/findings/{id}:
+    get:
+      operationId: getFinding
+      tags: [bounty]
+      summary: Get a single finding with its draft report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Finding detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Finding"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateFindingStatus
+      tags: [bounty]
+      summary: Transition a finding's status or update notes / payout
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingUpdate"
+      responses:
+        "200":
+          description: Updated finding
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Finding"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Invalid status transition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteFinding
+      tags: [bounty]
+      summary: Delete a finding
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResult"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -878,3 +1128,199 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/KojakServiceStat"
+
+    # ── Bounty schemas ───────────────────────────────────────────────────────
+
+    ProbeItem:
+      type: object
+      required: [title, description]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        priority:
+          type: string
+          enum: [high, medium, low]
+
+    Program:
+      type: object
+      required:
+        - id
+        - slug
+        - platform
+        - name
+        - url
+        - max_reward_usd
+        - scope_assets
+        - out_of_scope
+        - disclosed_count
+        - probe_guide
+        - status
+        - added_at
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        platform:
+          type: string
+          enum: [hackerone, bugcrowd, intigriti, other]
+        name:
+          type: string
+        url:
+          type: string
+        max_reward_usd:
+          type: number
+        scope_assets:
+          type: array
+          items:
+            type: string
+        out_of_scope:
+          type: array
+          items:
+            type: string
+        tech_signals:
+          type: object
+          additionalProperties: true
+        disclosed_count:
+          type: integer
+        probe_guide:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProbeItem"
+        status:
+          type: string
+          enum: [analysing, active, failed, archived]
+        added_at:
+          type: string
+        analysed_at:
+          type: ["string", "null"]
+
+    ProgramInput:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          minLength: 1
+
+    Report:
+      type: object
+      properties:
+        title:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low, info]
+        description:
+          type: string
+        steps_to_reproduce:
+          type: array
+          items:
+            type: string
+        impact:
+          type: string
+        cwe:
+          type: string
+        cvss_score:
+          type: number
+
+    Finding:
+      type: object
+      required:
+        - id
+        - slug
+        - program_id
+        - vuln_description
+        - draft_report
+        - status
+        - notes
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        program_id:
+          type: integer
+        probe_item_ref:
+          type: ["string", "null"]
+        vuln_description:
+          type: string
+        draft_report:
+          $ref: "#/components/schemas/Report"
+        status:
+          type: string
+          enum: [drafting, draft, submitted, triaged, needs_info, accepted, duplicate, paid]
+        submitted_at:
+          type: ["string", "null"]
+        triaged_at:
+          type: ["string", "null"]
+        resolved_at:
+          type: ["string", "null"]
+        payout_usd:
+          type: ["number", "null"]
+        notes:
+          type: string
+        created_at:
+          type: string
+        updated_at:
+          type: string
+
+    FindingInput:
+      type: object
+      required: [program_id, vuln_description]
+      properties:
+        program_id:
+          type: integer
+        vuln_description:
+          type: string
+          minLength: 1
+        probe_item_ref:
+          type: string
+
+    FindingUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [draft, submitted, triaged, needs_info, accepted, duplicate, paid]
+        notes:
+          type: string
+        payout_usd:
+          type: number
+
+    BountyStats:
+      type: object
+      required: [active_programs, total_earnings_usd, findings_by_status]
+      properties:
+        active_programs:
+          type: integer
+        total_earnings_usd:
+          type: number
+        findings_by_status:
+          type: object
+          additionalProperties:
+            type: integer
+
+    AnalyseStatus:
+      type: object
+      required: [running]
+      properties:
+        running:
+          type: boolean
+        program_id:
+          type: ["integer", "null"]
+
+    DraftStatus:
+      type: object
+      required: [running]
+      properties:
+        running:
+          type: boolean
+        finding_id:
+          type: ["integer", "null"]
+        log:
+          type: string
